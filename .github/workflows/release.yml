@@ -1,0 +1,171 @@
+name: Release Skill
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (defaults to v<version> from .claude-plugin/plugin.json)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package strategy.zip
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          (cd skills && zip -r -X "$GITHUB_WORKSPACE/dist/strategy.zip" strategy -x '*.DS_Store' '__MACOSX/*' '*/__MACOSX/*')
+
+      - name: Verify skill archive
+        run: |
+          python3 - <<'EOF'
+          import pathlib
+          import sys
+          import zipfile
+
+          archive = pathlib.Path("dist/strategy.zip")
+          with zipfile.ZipFile(archive) as zf:
+              bad_file = zf.testzip()
+              if bad_file is not None:
+                  sys.exit(f"Corrupt entry in archive: {bad_file}")
+
+              names = zf.namelist()
+              if "strategy/SKILL.md" not in names:
+                  sys.exit("Archive must contain strategy/SKILL.md")
+
+              for name in names:
+                  if not name.startswith("strategy/"):
+                      sys.exit(f"Unexpected entry outside strategy/: {name}")
+                  parts = pathlib.PurePosixPath(name).parts
+                  if any(part in {".DS_Store", "__MACOSX", ".git"} for part in parts):
+                      sys.exit(f"Disallowed file in archive: {name}")
+
+              skill_md = zf.read("strategy/SKILL.md").decode("utf-8")
+
+          lines = skill_md.splitlines()
+          if not lines or lines[0].strip() != "---":
+              sys.exit("strategy/SKILL.md must start with YAML frontmatter")
+
+          try:
+              end_idx = lines[1:].index("---") + 1
+          except ValueError:
+              sys.exit("strategy/SKILL.md frontmatter is missing closing ---")
+
+          frontmatter = {}
+          for line in lines[1:end_idx]:
+              if ":" in line:
+                  key, value = line.split(":", 1)
+                  frontmatter[key.strip()] = value.strip()
+
+          if frontmatter.get("name") != "strategy":
+              sys.exit(f"Expected frontmatter name 'strategy', got {frontmatter.get('name')!r}")
+          if not frontmatter.get("description"):
+              sys.exit("Frontmatter description must not be empty")
+
+          print("Verified strategy.zip:", names)
+          EOF
+
+      - name: Upload archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-skill
+          path: dist/strategy.zip
+          if-no-files-found: error
+
+  release:
+    needs: package
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download packaged archive
+        uses: actions/download-artifact@v4
+        with:
+          name: strategy-skill
+          path: dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          TARGET_SHA: ${{ github.sha }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ]; then
+            TAG="$REF_NAME"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            VERSION=$(jq -er '.version' .claude-plugin/plugin.json)
+            TAG="v${VERSION}"
+          fi
+
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release tag: $TAG (expected vMAJOR.MINOR.PATCH)"
+            exit 1
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ]; then
+              echo "Release $TAG already exists; refreshing strategy.zip asset."
+              gh release upload "$TAG" dist/strategy.zip --clobber
+              exit 0
+            elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "::error::Release $TAG already exists. Pass a new tag or bump .claude-plugin/plugin.json."
+              exit 1
+            else
+              echo "Release $TAG already exists; skipping. Bump .claude-plugin/plugin.json or push a v* tag to publish a new release."
+              exit 0
+            fi
+          fi
+
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ]; then
+            gh release create "$TAG" dist/strategy.zip \
+              --verify-tag \
+              --title "$TAG" \
+              --generate-notes
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+              echo "::error::Tag $TAG already exists on origin. Pass a new tag or bump .claude-plugin/plugin.json."
+              exit 1
+            fi
+            gh release create "$TAG" dist/strategy.zip \
+              --target "$TARGET_SHA" \
+              --title "$TAG" \
+              --generate-notes
+          else
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+              echo "Tag $TAG already exists on origin; skipping branch release."
+              exit 0
+            fi
+            gh release create "$TAG" dist/strategy.zip \
+              --target "$TARGET_SHA" \
+              --title "$TAG" \
+              --generate-notes
+          fi
