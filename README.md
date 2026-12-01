@@ -14,6 +14,8 @@ It follows Richard Rumelt (diagnosis, crux, guiding policy, coherent action) and
 
 ## Install
 
+For Claude, download [`strategy.zip`](https://github.com/klausbreyer/strategy-skill/releases/latest/download/strategy.zip) from the [latest release](https://github.com/klausbreyer/strategy-skill/releases/latest) and upload it in Claude's Skills settings.
+
 With [skills.sh](https://skills.sh):
 
 ```sh
@@ -28,6 +30,10 @@ Or copy `skills/strategy` into your agent's skills directory, for example `~/.cl
 skills/strategy/SKILL.md                    the skill
 skills/strategy/references/house-style.md   conventions for the written document
 ```
+
+## Releases
+
+Pushing a new `version` in `.claude-plugin/plugin.json` to `main` (or pushing a `v*` tag) publishes a GitHub Release with `strategy.zip` attached.
 
 ## License
 
