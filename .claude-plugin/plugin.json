@@ -1,7 +1,7 @@
 {
-  "name": "strategy-skill",
-  "version": "1.0.0",
-  "description": "Sparring partner for writing, reviewing, and revising strategies after Rumelt and Larson.",
+  "name": "strategy-kernel",
+  "version": "1.1.0",
+  "description": "Sparring partner for strategic work, direction, tradeoffs, and writing or reviewing strategies after Rumelt and Larson.",
   "author": {
     "name": "Klaus Breyer"
   },

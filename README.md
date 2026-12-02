@@ -1,4 +1,4 @@
-# strategy
+# strategy-kernel
 
 An agent skill that acts as a sparring partner for strategy work: product, engineering, team, or company.
 
@@ -14,26 +14,26 @@ It follows Richard Rumelt (diagnosis, crux, guiding policy, coherent action) and
 
 ## Install
 
-For Claude, download [`strategy.zip`](https://github.com/klausbreyer/strategy-skill/releases/latest/download/strategy.zip) from the [latest release](https://github.com/klausbreyer/strategy-skill/releases/latest) and upload it in Claude's Skills settings.
+For Claude, download [`strategy-kernel.zip`](https://github.com/klausbreyer/strategy-kernel/releases/latest/download/strategy-kernel.zip) from the [latest release](https://github.com/klausbreyer/strategy-kernel/releases/latest) and upload it in Claude's Skills settings.
 
 With [skills.sh](https://skills.sh):
 
 ```sh
-npx skills add klausbreyer/strategy-skill
+npx skills add klausbreyer/strategy-kernel
 ```
 
-Or copy `skills/strategy` into your agent's skills directory, for example `~/.claude/skills/strategy`.
+Or copy `skills/strategy-kernel` into your agent's skills directory, for example `~/.claude/skills/strategy-kernel`.
 
 ## Layout
 
 ```
-skills/strategy/SKILL.md                    the skill
-skills/strategy/references/house-style.md   conventions for the written document
+skills/strategy-kernel/SKILL.md                    the skill
+skills/strategy-kernel/references/house-style.md   conventions for the written document
 ```
 
 ## Releases
 
-Pushing a new `version` in `.claude-plugin/plugin.json` to `main` (or pushing a `v*` tag) publishes a GitHub Release with `strategy.zip` attached.
+Pushing a new `version` in `.claude-plugin/plugin.json` to `main` (or pushing a `v*` tag) publishes a GitHub Release with `strategy-kernel.zip` attached.
 
 ## License
 
